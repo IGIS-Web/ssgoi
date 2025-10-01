@@ -1,10 +1,5 @@
-import type {
-  SsgoiConfig,
-  SsgoiContext,
-  GetTransitionConfig,
-  Transition,
-} from "./types";
-import { getScrollingElement } from "./utils";
+import type {SsgoiConfig, SsgoiContext, GetTransitionConfig, Transition} from "./types";
+import {getScrollingElement} from "./utils";
 
 /**
  * SSGOI Transition Context Operation Principles
@@ -39,10 +34,10 @@ import { getScrollingElement } from "./utils";
  */
 
 type PendingTransition = {
-  from?: string;
-  to?: string;
-  outResolve?: (transition: GetTransitionConfig) => void;
-  inResolve?: (transition: GetTransitionConfig) => void;
+    from?: string;
+    to?: string;
+    outResolve?: (transition: GetTransitionConfig) => void;
+    inResolve?: (transition: GetTransitionConfig) => void;
 };
 
 /**
@@ -50,77 +45,73 @@ type PendingTransition = {
  * For each symmetric transition, creates a reverse transition automatically
  */
 function processSymmetricTransitions(
-  transitions: NonNullable<SsgoiConfig['transitions']>
-): Omit<NonNullable<SsgoiConfig['transitions']>[number], 'symmetric'>[] {
-  const reversedTransitions = transitions
-    .filter(t => t.symmetric)
-    .map(t => ({
-      from: t.to,
-      to: t.from,
-      transition: t.transition,
-    }));
-  
-  return [...transitions, ...reversedTransitions];
+    transitions: NonNullable<SsgoiConfig["transitions"]>
+): Omit<NonNullable<SsgoiConfig["transitions"]>[number], "symmetric">[] {
+    const reversedTransitions = transitions
+        .filter(t => t.symmetric)
+        .map(t => ({
+            from: t.to,
+            to: t.from,
+            transition: t.transition
+        }));
+
+    return [...transitions, ...reversedTransitions];
 }
 
 /**
  * Creates a scroll tracking manager for preserving scroll positions between page transitions
  */
 function createScrollManager() {
-  let scrollContainer: HTMLElement | null = null;
-  const scrollPositions: Map<string, { x: number; y: number }> = new Map();
-  let currentPath: string | null = null;
+    let scrollContainer: HTMLElement | null = null;
+    const scrollPositions: Map<string, {x: number; y: number}> = new Map();
+    let currentPath: string | null = null;
 
-  // Scroll listener - captures current scroll position
-  const scrollListener = () => {
-    if (scrollContainer && currentPath) {
-      scrollPositions.set(currentPath, {
-        x: scrollContainer.scrollLeft,
-        y: scrollContainer.scrollTop,
-      });
-    }
-  };
+    // Scroll listener - captures current scroll position
+    const scrollListener = () => {
+        if (scrollContainer && currentPath) {
+            scrollPositions.set(currentPath, {
+                x: scrollContainer.scrollLeft,
+                y: scrollContainer.scrollTop
+            });
+        }
+    };
 
-  // Start tracking scroll for a path - initializes scroll container and updates current path
-  const startScrollTracking = (element: HTMLElement, path: string) => {
-    // Initialize scroll container once - finds the scrollable element
-    if (!scrollContainer) {
-      scrollContainer = getScrollingElement(element);
-      
-      // IMPORTANT: When the scrolling element is document.documentElement (html element),
-      // scroll events must be attached to window, not the element itself.
-      // This is because document.documentElement doesn't fire scroll events directly.
-      // For all other scrollable containers, we attach the listener to the element.
-      const target = scrollContainer === document.documentElement ? window : scrollContainer;
-      target.addEventListener("scroll", scrollListener, {
-        passive: true,
-      });
-    }
+    // Start tracking scroll for a path - initializes scroll container and updates current path
+    const startScrollTracking = (element: HTMLElement, path: string) => {
+        // Initialize scroll container once - finds the scrollable element
+        if (!scrollContainer) {
+            scrollContainer = getScrollingElement(element);
 
-    // Update current path for scroll position tracking
-    currentPath = path;
-  };
+            // IMPORTANT: When the scrolling element is document.documentElement (html element),
+            // scroll events must be attached to window, not the element itself.
+            // This is because document.documentElement doesn't fire scroll events directly.
+            // For all other scrollable containers, we attach the listener to the element.
+            const target = scrollContainer === document.documentElement ? window : scrollContainer;
+            target.addEventListener("scroll", scrollListener, {
+                passive: true
+            });
+        }
 
-  // Calculate scroll offset - computes difference between pages' scroll positions
-  const calculateScrollOffset = (from?: string, to?: string): { x: number; y: number } => {
-    const fromScroll =
-      from && scrollPositions.has(from)
-        ? scrollPositions.get(from)!
-        : { x: 0, y: 0 };
+        // Update current path for scroll position tracking
+        currentPath = path;
+    };
 
-    const toScroll =
-      to && scrollPositions.has(to) ? scrollPositions.get(to)! : { x: 0, y: 0 };
+    // Calculate scroll offset - computes difference between pages' scroll positions
+    const calculateScrollOffset = (from?: string, to?: string): {x: number; y: number} => {
+        const fromScroll = from && scrollPositions.has(from) ? scrollPositions.get(from)! : {x: 0, y: 0};
+
+        const toScroll = to && scrollPositions.has(to) ? scrollPositions.get(to)! : {x: 0, y: 0};
+
+        return {
+            x: -toScroll.x + fromScroll.x,
+            y: -toScroll.y + fromScroll.y
+        };
+    };
 
     return {
-      x: -toScroll.x + fromScroll.x,
-      y: -toScroll.y + fromScroll.y,
+        startScrollTracking,
+        calculateScrollOffset
     };
-  };
-
-  return {
-    startScrollTracking,
-    calculateScrollOffset,
-  };
 }
 
 /**
@@ -135,101 +126,88 @@ function createScrollManager() {
  *   defaultTransition: fade()
  * });
  */
-export function createSggoiTransitionContext(
-  options: SsgoiConfig
-): SsgoiContext {
-  // Destructure options with defaults
-  const {
-    transitions = [],
-    defaultTransition,
-    middleware = (from, to) => ({ from, to }), // Identity function as default
-  } = options;
+export function createSggoiTransitionContext(options: SsgoiConfig): SsgoiContext {
+    // Destructure options with defaults
+    const {
+        transitions = [],
+        defaultTransition,
+        middleware = (from, to) => ({from, to}) // Identity function as default
+    } = options;
 
-  let pendingTransition: PendingTransition | null = null;
+    let pendingTransition: PendingTransition | null = null;
 
-  // Process symmetric transitions - creates bidirectional transitions automatically
-  const processedTransitions = processSymmetricTransitions(transitions);
+    // Process symmetric transitions - creates bidirectional transitions automatically
+    const processedTransitions = processSymmetricTransitions(transitions);
 
-  // Initialize scroll manager
-  const { startScrollTracking, calculateScrollOffset } = createScrollManager();
+    // Initialize scroll manager
+    const {startScrollTracking, calculateScrollOffset} = createScrollManager();
 
-  function checkAndResolve() {
-    if (pendingTransition?.from && pendingTransition?.to) {
-      // Apply middleware transformation
-      const { from: transformedFrom, to: transformedTo } = middleware(
-        pendingTransition.from,
-        pendingTransition.to
-      );
+    function checkAndResolve() {
+        if (pendingTransition?.from && pendingTransition?.to) {
+            // Apply middleware transformation
+            const {from: transformedFrom, to: transformedTo} = middleware(pendingTransition.from, pendingTransition.to);
 
-      const transition = findMatchingTransition(
-        transformedFrom,
-        transformedTo,
-        processedTransitions
-      );
-      const result = transition || defaultTransition;
-      const scrollOffset = calculateScrollOffset(pendingTransition.from, pendingTransition.to);
-      const context = { scrollOffset };
+            const transition = findMatchingTransition(transformedFrom, transformedTo, processedTransitions);
+            const result = transition || defaultTransition;
+            const scrollOffset = calculateScrollOffset(pendingTransition.from, pendingTransition.to);
+            const context = {scrollOffset};
 
-      if (result) {
-        if (result.out && pendingTransition.outResolve) {
-          pendingTransition.outResolve((element) =>
-            result.out!(element, context)
-          );
+            if (result) {
+                if (result.out && pendingTransition.outResolve) {
+                    pendingTransition.outResolve(element => result.out!(element, context));
+                }
+                if (result.in && pendingTransition.inResolve) {
+                    pendingTransition.inResolve(element => result.in!(element, context));
+                }
+            }
+
+            pendingTransition = null;
         }
-        if (result.in && pendingTransition.inResolve) {
-          pendingTransition.inResolve((element) =>
-            result.in!(element, context)
-          );
+    }
+
+    const getTransition = async (path: string, type: "out" | "in") => {
+        if (type === "in") {
+            // If IN is called but no OUT is pending, no transition occurs (e.g., page refresh)
+            if (!pendingTransition || !pendingTransition.from) {
+                return () => ({}); // Return empty transition
+            }
         }
-      }
 
-      pendingTransition = null;
-    }
-  }
+        if (!pendingTransition) {
+            pendingTransition = {};
+        }
 
-  const getTransition = async (path: string, type: "out" | "in") => {
-    if (type === "in") {
-      // If IN is called but no OUT is pending, no transition occurs (e.g., page refresh)
-      if (!pendingTransition || !pendingTransition.from) {
-        return () => ({}); // Return empty transition
-      }
-    }
-
-    if (!pendingTransition) {
-      pendingTransition = {};
-    }
-
-    if (type === "out") {
-      pendingTransition.from = path;
-      return new Promise<GetTransitionConfig>((resolve) => {
-        pendingTransition!.outResolve = resolve;
-        checkAndResolve();
-      });
-    } else {
-      pendingTransition.to = path;
-      return new Promise<GetTransitionConfig>((resolve) => {
-        pendingTransition!.inResolve = resolve;
-        checkAndResolve();
-      });
-    }
-  };
-
-  return (path: string) => {
-    return {
-      key: path,
-      in: async (element: HTMLElement) => {
-        // Start scroll tracking for this path when element enters
-        startScrollTracking(element, path);
-
-        const transitionConfig = await getTransition(path, "in");
-        return transitionConfig(element);
-      },
-      out: async (element: HTMLElement) => {
-        const transitionConfig = await getTransition(path, "out");
-        return transitionConfig(element);
-      },
+        if (type === "out") {
+            pendingTransition.from = path;
+            return new Promise<GetTransitionConfig>(resolve => {
+                pendingTransition!.outResolve = resolve;
+                checkAndResolve();
+            });
+        } else {
+            pendingTransition.to = path;
+            return new Promise<GetTransitionConfig>(resolve => {
+                pendingTransition!.inResolve = resolve;
+                checkAndResolve();
+            });
+        }
     };
-  };
+
+    return (path: string) => {
+        return {
+            key: path,
+            in: async (element: HTMLElement) => {
+                // Start scroll tracking for this path when element enters
+                startScrollTracking(element, path);
+
+                const transitionConfig = await getTransition(path, "in");
+                return transitionConfig(element);
+            },
+            out: async (element: HTMLElement) => {
+                const transitionConfig = await getTransition(path, "out");
+                return transitionConfig(element);
+            }
+        };
+    };
 }
 
 /**
@@ -243,46 +221,43 @@ export function createSggoiTransitionContext(
  * matchPath('/anything', '*') // true
  */
 function findMatchingTransition<TContext>(
-  from: string,
-  to: string,
-  transitions: Array<{
-    from: string;
-    to: string;
-    transition: Transition<TContext>;
-  }>
+    from: string,
+    to: string,
+    transitions: Array<{
+        from: string;
+        to: string;
+        transition: Transition<TContext>;
+    }>
 ): Transition<TContext> | null {
-  // First try to find exact match for both from and to paths
-  for (const config of transitions) {
-    if (matchPath(from, config.from) && matchPath(to, config.to)) {
-      return config.transition;
+    // First try to find exact match for both from and to paths
+    for (const config of transitions) {
+        if (matchPath(from, config.from) && matchPath(to, config.to)) {
+            return config.transition;
+        }
     }
-  }
 
-  // Then try wildcard matches if no exact match found
-  for (const config of transitions) {
-    if (
-      (config.from === "*" || matchPath(from, config.from)) &&
-      (config.to === "*" || matchPath(to, config.to))
-    ) {
-      return config.transition;
+    // Then try wildcard matches if no exact match found
+    for (const config of transitions) {
+        if ((config.from === "*" || matchPath(from, config.from)) && (config.to === "*" || matchPath(to, config.to))) {
+            return config.transition;
+        }
     }
-  }
 
-  return null;
+    return null;
 }
 
 function matchPath(path: string, pattern: string): boolean {
-  // Universal match - asterisk matches any path
-  if (pattern === "*") {
-    return true;
-  }
+    // Universal match - asterisk matches any path
+    if (pattern === "*") {
+        return true;
+    }
 
-  // Wildcard match - pattern ending with /* matches path and subpaths
-  if (pattern.endsWith("/*")) {
-    const prefix = pattern.slice(0, -2);
-    return path === prefix || path.startsWith(prefix + "/");
-  }
+    // Wildcard match - pattern ending with /* matches path and subpaths
+    if (pattern.endsWith("/*")) {
+        const prefix = pattern.slice(0, -2);
+        return path === prefix || path.startsWith(prefix + "/");
+    }
 
-  // Exact match - paths must be identical
-  return path === pattern;
+    // Exact match - paths must be identical
+    return path === pattern;
 }
